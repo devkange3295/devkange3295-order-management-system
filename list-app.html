@@ -1,0 +1,1610 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>My List App - Persistent Category Memory and Fixed Bulk Marking</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      /* Base & Layout */
+      * { box-sizing: border-box; }
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, sans-serif;
+        margin: 0;
+        padding: 0 0 120px 0;
+        background: linear-gradient(135deg, #f2f2f2, #e6e6e6);
+        color: #333;
+      }
+      .container {
+        position: relative;
+        max-width: 1200px;
+        margin: 20px auto;
+        padding: 15px;
+        background: #fff;
+        border-radius: 8px;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+      }
+      h2 { text-align: center; color: #2c3e50; }
+      /* Reset Button Style */
+      .reset-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: #e74c3c;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        padding: 6px 10px;
+        cursor: pointer;
+      }
+      .reset-btn:hover { background: #c0392b; }
+      /* Top Count: displays unmarked vs total items */
+      .total-items {
+        text-align: center;
+        font-size: 1.2em;
+        margin-bottom: 10px;
+      }
+      /* Search Bar */
+      .search-container {
+        text-align: center;
+        margin-bottom: 10px;
+      }
+      .search-container input[type="text"] {
+        padding: 6px 10px;
+        font-size: 16px;
+        width: 60%;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+      }
+      .search-container button {
+        padding: 6px 10px;
+        font-size: 16px;
+        border: none;
+        border-radius: 4px;
+        background: #4caf50;
+        color: #fff;
+        cursor: pointer;
+        margin-left: 5px;
+      }
+      .search-container button:hover { background: #43a047; }
+      /* Buttons */
+      .button {
+        padding: 10px 15px;
+        margin: 5px;
+        cursor: pointer;
+        border-radius: 5px;
+        border: none;
+        background: #4caf50;
+        color: white;
+        transition: background 0.3s ease;
+      }
+      .button:hover { background: #43a047; }
+      /* Top Buttons */
+      .top-buttons { text-align: center; }
+      /* List & Category Styles */
+      .list-section { margin-top: 20px; }
+      .category-container {
+        margin-bottom: 15px;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        padding: 5px;
+        background: #f9f9f9;
+        position: relative;
+      }
+      .category-header {
+        font-weight: bold;
+        font-size: 1.1em;
+        background: #ecf0f1;
+        padding: 8px;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .collapse-btn {
+        cursor: pointer;
+        background: transparent;
+        border: none;
+        font-size: 1.2em;
+      }
+      .mark-category-btn {
+        padding: 4px 8px;
+        font-size: 0.8em;
+        background: #2196F3;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-left: 5px;
+      }
+      .item-container { margin-left: 10px; }
+      /* Item Styles */
+      .item {
+        padding: 8px 10px;
+        margin-bottom: 6px;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        transition: box-shadow 0.3s ease, transform 0.3s ease, background 0.3s ease;
+        position: relative;
+      }
+      .item:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+      .picked span { text-decoration: line-through; }
+      .left-section { display: flex; align-items: center; gap: 8px; }
+      .right-section {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .icon-btn { cursor: pointer; font-size: 1.2em; }
+      .delete-btn { color: #e74c3c; }
+      .paper-btn { cursor: pointer; font-size: 1.2em; color: #555; }
+      .paper-btn:hover { color: #333; }
+      /* Floating Buttons */
+      .floating-btn {
+        position: fixed;
+        right: 20px;
+        border-radius: 50%;
+        border: none;
+        z-index: 1000;
+        cursor: pointer;
+        transition: box-shadow 0.3s ease;
+      }
+      .floating-btn:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+      .bulk-add-btn {
+        bottom: 90px;
+        background: #4caf50;
+        color: #fff;
+        width: 55px;
+        height: 55px;
+        font-size: 36px;
+        line-height: 55px;
+        text-align: center;
+      }
+      .mark-toggle-btn {
+        bottom: 150px;
+        background: #2196F3;
+        color: #fff;
+        width: 55px;
+        height: 55px;
+        font-size: 20px;
+      }
+      /* Bottom Toolbar */
+      .bottom-toolbar {
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        display: flex;
+        justify-content: center;
+        gap: 15px;
+        background: #fff;
+        padding: 10px 0;
+        box-shadow: 0 -2px 10px rgba(0,0,0,0.1);
+        z-index: 1000;
+      }
+      .bottom-toolbar .button { margin: 0; }
+      /* Popup Styles */
+      .popup,
+      .popup-edit,
+      .popup-deleted-marked,
+      .popup-vendor-list,
+      .popup-category-send {
+        display: none;
+        position: fixed;
+        top: 20%;
+        left: 50%;
+        transform: translate(-50%, -20%);
+        background: #fff;
+        border: 1px solid #ccc;
+        padding: 20px;
+        z-index: 2000;
+        max-width: 90%;
+        border-radius: 8px;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      }
+      .popup-deleted-marked { top: 15%; transform: translate(-50%, 0); }
+      .popup input,
+      .popup select,
+      .popup textarea,
+      .popup-edit input,
+      .popup-edit select {
+        display: block;
+        margin: 10px 0;
+        padding: 8px;
+        width: 100%;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+      }
+      .add-item-options select { margin-top: 10px; }
+      /* Enhanced Category Popup UI */
+      #newCategoryInput { width: 200px; }
+      #categoryListContainer {
+        max-height: 200px;
+        overflow-y: auto;
+        margin-top: 20px;
+        border-top: 1px solid #ddd;
+        padding-top: 10px;
+      }
+      #categoryListContainer h4 { margin-bottom: 10px; }
+      /* Undo History Popup */
+      .undo-list-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid #ccc;
+        padding: 5px 0;
+      }
+      /* Vendor Popup Styles */
+      .vendor-box {
+        border: 1px solid #ccc;
+        border-radius: 6px;
+        padding: 10px;
+        margin: 5px;
+        display: flex;
+        align-items: center;
+        cursor: pointer;
+        transition: box-shadow 0.3s ease;
+      }
+      .vendor-box:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.2); }
+      .vendor-symbol { font-size: 1.5em; margin-right: 10px; }
+      .vendor-info { font-size: 16px; }
+      /* Swipe Delete Overlay */
+      .swipe-delete-text {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        width: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: transparent;
+        color: white;
+        font-weight: bold;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <div id="vendorSendIndicator" style="text-align:center;font-size:1.2em;margin-bottom:8px;"></div>
+      <div id="vendorSendBatchItems" style="text-align:center;font-size:1em;margin-bottom:8px;"></div>
+      <!-- Reset Button: Clears current list only (item memory remains) -->
+      <button class="reset-btn" onclick="resetApp()">Reset</button>
+      <h2>My List App</h2>
+      <!-- Search Bar -->
+      <div class="search-container">
+        <div style="position:relative;display:inline-block;width:60vw;max-width:400px;">
+          <input type="text" id="searchBar" placeholder="Search items..." style="width:100%;padding-right:30px;" oninput="renderList()" />
+          <span id="clearSearchBtn" style="display:none;position:absolute;right:8px;top:50%;transform:translateY(-50%);cursor:pointer;font-size:1.3em;color:#888;user-select:none;">×</span>
+        </div>
+      </div>
+      <!-- Top Count -->
+      <div class="total-items">
+        Unmarked: <span id="topMarkCount">0</span> / Total: <span id="topTotalCount">0</span>
+      </div>
+      <!-- Action Buttons -->
+      <div class="top-buttons">
+        <button class="button" onclick="showAddItemPopup()">Add Item</button>
+        <button class="button" onclick="showBulkItemPopup()">Add Bulk Items</button>
+        <button class="button" onclick="showCategoryPopup()">Add Category</button>
+        <button class="button" onclick="showVendorPopup()">Add Vendor</button>
+      </div>
+      <!-- List Display -->
+      <div id="listContainer" class="list-section"></div>
+      <!-- Floating Buttons -->
+      <button class="floating-btn bulk-add-btn" id="bulkAddBtn" onclick="showBulkItemPopup()">＋</button>
+      <button class="floating-btn" id="hToggleBtn" style="bottom: 30px; background: #2196F3; color: #fff; width: 55px; height: 55px; font-size: 20px;" onclick="toggleExtraControls()">H</button>
+    </div>
+    <!-- Bottom Toolbar -->
+    <div class="bottom-toolbar">
+      <button class="button" id="undoBtn" onclick="showUndoHistory()">Undo</button>
+      <button class="button" id="toggleEyeBtn" onclick="toggleFilterMarked()">👁️</button>
+      <button class="button" id="alphabeticalBtnBottom" onclick="toggleAlphabeticalSort()">A</button>
+      <button class="button" id="clockBtn" onclick="showDeletedMarkedPopup()">⏰</button>
+      <button class="button" id="markToggleBtn" onclick="toggleBulkEditForAll()">Mark All</button>
+    </div>
+    <!-- Popups -->
+    <div class="popup" id="undoPopup">
+      <h3>Undo History (Last 10 Changes)</h3>
+      <div id="undoList"></div>
+      <button class="button" onclick="hidePopup('undoPopup')">Close</button>
+    </div>
+    <div class="popup-vendor-list" id="vendorListPopupDirect">
+      <h3>Select Vendor for Sending</h3>
+      <div id="vendorListContentDirect"></div>
+      <button class="button" onclick="hidePopup('vendorListPopupDirect')">Cancel</button>
+    </div>
+    <div class="popup" id="addItemPopup">
+      <h3>Add Item</h3>
+      <input type="text" id="itemNameInput" placeholder="Enter item name" />
+      <div class="add-item-options">
+        <label for="categorySelect">Select Category</label>
+        <select id="categorySelect"></select>
+      </div>
+      <button class="button" onclick="submitNewItem()">Submit Item</button>
+      <button class="button" onclick="hidePopup('addItemPopup')">Cancel</button>
+    </div>
+    <div class="popup" id="bulkItemPopup">
+      <h3>Add Bulk Items</h3>
+      <textarea id="bulkItemsInput" rows="5" placeholder="Paste one item per line"></textarea>
+      <button class="button" onclick="submitBulkItems()">Submit Bulk Items</button>
+      <button class="button" onclick="hidePopup('bulkItemPopup')">Cancel</button>
+    </div>
+    <div class="popup" id="categoryPopup">
+      <h3>Add Category</h3>
+      <input type="text" id="newCategoryInput" placeholder="Enter new category name" />
+      <button class="button" onclick="submitNewCategory()">Submit Category</button>
+      <button class="button" onclick="hidePopup('categoryPopup')">Cancel</button>
+      <div id="categoryListContainer">
+        <h4>Category List (Drag and drop to reorder)</h4>
+        <div id="categoryList"></div>
+      </div>
+    </div>
+    <div class="popup" id="vendorPopup">
+      <h3>Add Vendor</h3>
+      <input type="text" id="vendorNameInput" placeholder="Enter vendor name" />
+      <input type="text" id="vendorWhatsAppInput" placeholder="Enter vendor WhatsApp number" />
+      <input type="text" id="vendorSymbolInput" placeholder="Enter vendor symbol (e.g., ⭐)" />
+      <button class="button" onclick="submitNewVendor()">Submit Vendor</button>
+      <button class="button" onclick="hidePopup('vendorPopup')">Cancel</button>
+      <h4>Existing Vendors</h4>
+      <div id="vendorList"></div>
+    </div>
+    <div class="popup-deleted-marked" id="deletedMarkedPopup">
+      <h3>Recent 10 Deleted/Pickup Items</h3>
+      <div id="deletedMarkedContent"></div>
+      <button class="button" onclick="hidePopup('deletedMarkedPopup')">Close</button>
+    </div>
+    <!-- Edit Item Popup -->
+    <div class="popup-edit" id="editItemPopup">
+      <h3>Edit / Bulk Edit Item</h3>
+      <input type="text" id="editItemNameInput" placeholder="Keep it as its" />
+      <label for="editCategorySelect">Choose Category</label>
+      <select id="editCategorySelect"></select>
+      <button class="button" onclick="submitEditItem()">Submit Edit</button>
+      <button class="button" onclick="hidePopup('editItemPopup')">Cancel</button>
+    </div>
+    <!-- Category Select Popup for Swipe Left -->
+    <div class="popup" id="categorySelectPopup">
+      <h3>Choose Category for Item</h3>
+      <div id="categorySelectList"></div>
+      <button class="button" onclick="hidePopup('categorySelectPopup')">Cancel</button>
+    </div>
+    <!-- Vendor Select Popup for Swipe Right/Send -->
+    <div class="popup" id="vendorSelectPopup">
+      <h3>Send Item to Vendor</h3>
+      <div id="vendorSelectList"></div>
+      <button class="button" onclick="hidePopup('vendorSelectPopup')">Cancel</button>
+    </div>
+    <script>
+      // Global Variables and Persistence Data
+      let selectedDate = new Date().toISOString().split("T")[0];
+      let selectedSlot = "Morning";
+      let alphabeticalActive = false;
+      let filterMarked = false;
+      let extraControlsEnabled = false;
+      let undoStack = [];
+
+      let categories = JSON.parse(localStorage.getItem("categories") || "[]");
+      if (!categories.includes("Other")) { categories.push("Other"); }
+      let items = JSON.parse(localStorage.getItem("items") || "[]");
+      let vendors = JSON.parse(localStorage.getItem("vendors") || "[]");
+      let deletedMarkedItems = JSON.parse(localStorage.getItem("deletedMarkedItems") || "[]");
+      // allItemsMemory stores the persistent category memory.
+      let allItemsMemory = JSON.parse(localStorage.getItem("allItemsMemory") || "[]");
+
+      let selectedVendor = null;
+      let currentEditingIndex = null;
+      let pendingSendItems = [];
+      let collapsedCategories = {};
+      let manualOrdering = {};
+
+      function resetApp() {
+        let code = prompt("Enter reset code to clear list:");
+        if (code === "8600") {
+          items = [];
+          saveData();
+          renderList();
+          updateTopTotal();
+          alert("List has been cleared.");
+        } else {
+          alert("Incorrect code. List not cleared.");
+        }
+      }
+
+      function updateTopTotal() {
+        const allItemsInSlot = items.filter(item => item.date === selectedDate && item.slot === selectedSlot);
+        const markedCount = allItemsInSlot.filter(item => item.pickedUp).length;
+        const unmarkedCount = allItemsInSlot.length - markedCount;
+        document.getElementById("topMarkCount").innerText = unmarkedCount;
+        document.getElementById("topTotalCount").innerText = allItemsInSlot.length;
+      }
+
+      function saveData() {
+        localStorage.setItem("categories", JSON.stringify(categories));
+        localStorage.setItem("items", JSON.stringify(items));
+        localStorage.setItem("vendors", JSON.stringify(vendors));
+        localStorage.setItem("deletedMarkedItems", JSON.stringify(deletedMarkedItems));
+        localStorage.setItem("allItemsMemory", JSON.stringify(allItemsMemory));
+      }
+
+      function pushUndoAction(action) {
+        undoStack.push(action);
+        if (undoStack.length > 10) { undoStack = undoStack.slice(-10); }
+      }
+
+      function showUndoHistory() {
+        let container = document.getElementById("undoList");
+        container.innerHTML = "";
+        let actions = undoStack.slice().reverse();
+        actions.forEach((action, idx) => {
+          let div = document.createElement("div");
+          div.className = "undo-list-item";
+          let desc = document.createElement("span");
+          desc.innerText = action.description;
+          let btn = document.createElement("button");
+          btn.className = "button";
+          btn.style.padding = "4px 8px";
+          btn.style.fontSize = "0.9em";
+          btn.innerText = "Undo";
+          btn.onclick = function() { undoSpecific(actions.length - 1 - idx); };
+          div.appendChild(desc);
+          div.appendChild(btn);
+          container.appendChild(div);
+        });
+        showPopup("undoPopup");
+      }
+
+      function undoSpecific(index) {
+        if (index < 0 || index >= undoStack.length) return;
+        let action = undoStack[index];
+        if (action.type === "markCategory" || action.type === "toggleBulk") {
+          action.itemIndices.forEach((idx, i) => { items[idx].bulkEditSelected = action.previousState[i]; });
+        } else if (action.type === "editItem") {
+          items[action.index].name = action.oldName;
+          items[action.index].category = action.oldCategory;
+        } else if (action.type === "deleteItem") {
+          items.splice(action.index, 0, action.item);
+        } else if (action.type === "togglePickup") {
+          items[action.index].pickedUp = action.previous;
+        }
+        undoStack.splice(index, 1);
+        saveData();
+        renderList();
+        showUndoHistory();
+        alert("Undone: " + action.description);
+      }
+
+      function unmarkAll() {
+        items.forEach(item => item.bulkEditSelected = false);
+        saveData();
+      }
+
+      function getCanonical(name) {
+        return name.replace(/[^a-zA-Z]/g, "").toLowerCase();
+      }
+
+      function getBaseName(name) {
+        return name.replace(/[^a-zA-Z]/g, "").toLowerCase();
+      }
+
+      function toggleExtraControls() {
+        extraControlsEnabled = !extraControlsEnabled;
+        document.getElementById("hToggleBtn").style.background = extraControlsEnabled ? "#2196F3" : "#4caf50";
+        renderList();
+      }
+
+      function toggleAlphabeticalSort() {
+        alphabeticalActive = !alphabeticalActive;
+        if (!alphabeticalActive) { manualOrdering = {}; }
+        document.getElementById("alphabeticalBtnBottom").style.background = alphabeticalActive ? "red" : "";
+        renderList();
+      }
+
+      function toggleFilterMarked() {
+        filterMarked = !filterMarked;
+        document.getElementById("toggleEyeBtn").style.background = filterMarked ? "red" : "";
+        renderList();
+      }
+
+      // Track recently marked items for eye mode
+      let recentlyMarked = {};
+      function togglePickup(idx) {
+        let item = items[idx];
+        let newStatus = !item.pickedUp;
+        pushUndoAction({
+          type: "togglePickup",
+          description: `Toggle pickup for "${item.name}"`,
+          index: idx,
+          previous: item.pickedUp
+        });
+        item.pickedUp = newStatus;
+        item.pickedUpTimestamp = Date.now();
+        saveData();
+        // If eye is ON and marking, show for 2s before hiding
+        if (filterMarked && newStatus) {
+          recentlyMarked[idx] = Date.now();
+          renderList();
+          setTimeout(() => {
+            delete recentlyMarked[idx];
+            renderList();
+          }, 2000);
+        } else {
+          renderList();
+        }
+      }
+
+      function renderList() {
+        // Vendor send indicator logic
+        const indicatorDiv = document.getElementById("vendorSendIndicator");
+        const batchItemsDiv = document.getElementById("vendorSendBatchItems");
+        let today = new Date().toISOString().split("T")[0];
+        let vendorKey = null;
+        let sendHistory = [];
+        // Find the most recent vendor used today
+        let lastVendor = localStorage.getItem("lastVendorKey");
+        if (lastVendor) {
+          vendorKey = lastVendor;
+          sendHistory = getVendorSendHistory(vendorKey, today);
+        }
+        if (sendHistory.length > 0) {
+          if (sendHistory.length === 1) {
+            indicatorDiv.innerText = today;
+          } else {
+            indicatorDiv.innerText = Array(sendHistory.length).fill("+").join("");
+          }
+          // Show the latest batch of sent items
+          let lastBatch = sendHistory[sendHistory.length - 1];
+          if (lastBatch && lastBatch.length > 0) {
+            batchItemsDiv.innerHTML = lastBatch.map(name => `<span style='display:inline-block;margin:0 4px;padding:2px 6px;background:#e3f2fd;border-radius:4px;'>${name}</span>`).join("");
+          } else {
+            batchItemsDiv.innerHTML = "";
+          }
+        } else {
+          indicatorDiv.innerText = "";
+          batchItemsDiv.innerHTML = "";
+        }
+        updateTopTotal();
+        const query = document.getElementById("searchBar").value.trim().toLowerCase();
+        const listContainer = document.getElementById("listContainer");
+        listContainer.innerHTML = "";
+        // Show 'Mark All Categories' button at the top if extraControlsEnabled is ON
+        if (extraControlsEnabled) {
+          let markAllBtn = document.createElement("button");
+          markAllBtn.className = "button";
+          markAllBtn.style.margin = "10px auto 20px auto";
+          markAllBtn.style.display = "block";
+          markAllBtn.innerText = "Mark All Categories";
+          markAllBtn.onclick = function() {
+            // Mark all items in all visible categories
+            visibleCategories.forEach(cat => {
+              items.forEach(item => {
+                if (item.category === cat) item.multiActionSelected = true;
+              });
+            });
+            saveData();
+            renderList();
+          };
+          listContainer.appendChild(markAllBtn);
+        }
+        // --- Final bugfix: ensure all item categories are present, no duplicates ---
+        let uniqueCategories = [];
+        items.forEach(item => {
+          if (!uniqueCategories.includes(item.category)) {
+            uniqueCategories.push(item.category);
+          }
+        });
+        // Remove duplicates from categories array and ensure all item categories are present
+        categories = categories.filter((cat, idx) => categories.indexOf(cat) === idx);
+        uniqueCategories.forEach(cat => {
+          if (!categories.includes(cat)) categories.push(cat);
+        });
+        saveData();
+        // Only show categories with at least one item (after search filter and filterMarked)
+        let visibleCategories = categories.filter(cat => {
+          let catItems = items.filter(item => item.category === cat);
+          // Eye button: filter out pickedUp items if filterMarked is true
+          if (filterMarked) {
+            catItems = catItems.filter(item => !item.pickedUp);
+          }
+          if (query !== "") {
+            catItems = catItems.filter(item => item.name.toLowerCase().includes(query));
+          }
+          // Hide category if no items after filtering
+          return catItems.length > 0;
+        });
+        visibleCategories.forEach(cat => {
+          let catItems = items.filter(item => item.category === cat);
+          let filteredCatItems = catItems;
+          // Eye button: filter out pickedUp items if filterMarked is true
+          if (filterMarked) {
+            // Show pickedUp items only if recently marked (within 2s)
+            filteredCatItems = filteredCatItems.filter((item, i) => {
+              let idx = items.indexOf(item);
+              if (!item.pickedUp) return true;
+              if (recentlyMarked[idx] && Date.now() - recentlyMarked[idx] < 2000) return true;
+              return false;
+            });
+          }
+          if (query !== "") { filteredCatItems = filteredCatItems.filter(item => item.name.toLowerCase().includes(query)); }
+          // A button: sort by base name (ignoring numbers/units) to group similar items
+          if (alphabeticalActive && !manualOrdering[cat]) {
+            function getBaseNameForSort(name) {
+              // Remove numbers, units, and extra spaces, keep only letters and main word
+              return name.replace(/\d+/g, '').replace(/kg|g|ltr|ml|pcs|piece|packet|box|bag|dozen|\s+/gi, ' ').replace(/[^a-zA-Z ]/g, '').toLowerCase().trim();
+            }
+            filteredCatItems.sort((a, b) => {
+              let baseA = getBaseNameForSort(a.name);
+              let baseB = getBaseNameForSort(b.name);
+              if (baseA === baseB) {
+                // If base names are the same, sort by full name
+                return a.name.localeCompare(b.name);
+              }
+              return baseA.localeCompare(baseB);
+            });
+          }
+          // --- Update category header counts for eye ON ---
+          let catUnmarked, catTotal;
+          if (filterMarked) {
+            // Only unpicked items are visible, so both unmarked and total are the same
+            catUnmarked = filteredCatItems.length;
+            catTotal = filteredCatItems.length;
+            // If nothing to mark in this category, skip rendering
+            if (catTotal === 0) return;
+          } else {
+            catMarked = filteredCatItems.filter(item => item.pickedUp).length;
+            catUnmarked = filteredCatItems.length - catMarked;
+            catTotal = filteredCatItems.length;
+          }
+          let catDiv = document.createElement("div");
+          catDiv.className = "category-container";
+          let header = document.createElement("div");
+          header.className = "category-header";
+          header.innerText = `${cat} (Unmarked: ${catUnmarked} / Total: ${catTotal})`;
+          // Mark/Unmark Category button for right-side mark (H mode)
+          if (extraControlsEnabled) {
+            let allMarked = filteredCatItems.length > 0 && filteredCatItems.every(item => item.multiActionSelected);
+            let markCatBtn = document.createElement("button");
+            markCatBtn.className = "mark-category-btn";
+            markCatBtn.innerText = allMarked ? "Unmark Category" : "Mark Category";
+            markCatBtn.onclick = function(e) {
+              e.stopPropagation();
+              filteredCatItems.forEach(item => { item.multiActionSelected = !allMarked; });
+              saveData();
+              renderList();
+            };
+            header.appendChild(markCatBtn);
+          }
+          catDiv.appendChild(header);
+          let itemContainer = document.createElement("div");
+          itemContainer.className = "item-container";
+          itemContainer.addEventListener("dragover", handleItemDragOver);
+          itemContainer.addEventListener("drop", handleItemDrop);
+          filteredCatItems.forEach(it => {
+            let itemDiv = document.createElement("div");
+            itemDiv.className = "item";
+            // If eye is ON and this item is recently marked, highlight it
+            if (filterMarked && it.pickedUp) {
+              let idx = items.indexOf(it);
+              if (recentlyMarked[idx] && Date.now() - recentlyMarked[idx] < 2000) {
+                itemDiv.style.background = "#ffeaea";
+              }
+            }
+            itemDiv.setAttribute("draggable", "true");
+            itemDiv.addEventListener("dragstart", handleItemDragStart);
+            itemDiv.addEventListener("touchstart", handleTouchStart, { passive: true });
+            itemDiv.addEventListener("touchmove", handleTouchMove, { passive: true });
+            itemDiv.addEventListener("touchend", handleTouchEnd);
+            // --- Swipe left/right logic ---
+            itemDiv.addEventListener("touchstart", function(e) {
+              this._swipeStartX = e.touches[0].clientX;
+              this._swipeStartY = e.touches[0].clientY;
+              this._swipeMoved = false;
+              this._swipeEffectShown = false;
+            }, { passive: true });
+            itemDiv.addEventListener("touchmove", function(e) {
+              let moveX = e.touches[0].clientX - this._swipeStartX;
+              let moveY = e.touches[0].clientY - this._swipeStartY;
+              // Only show effect if swipe is long enough and mostly horizontal
+              if (Math.abs(moveX) > 80 && Math.abs(moveY) < 40 && !this._swipeEffectShown) {
+                this._swipeEffectShown = true;
+                this.style.transition = "background 0.2s, transform 0.2s";
+                if (moveX > 80) {
+                  this.style.background = "#e0f7fa";
+                  this.style.transform = "translateX(30px)";
+                } else if (moveX < -80) {
+                  this.style.background = "#fce4ec";
+                  this.style.transform = "translateX(-30px)";
+                }
+              }
+              if (Math.abs(moveX) < 80 && this._swipeEffectShown) {
+                this._swipeEffectShown = false;
+                this.style.background = "";
+                this.style.transform = "";
+              }
+            }, { passive: true });
+            itemDiv.addEventListener("touchend", function(e) {
+              let endX = e.changedTouches[0].clientX;
+              let endY = e.changedTouches[0].clientY;
+              let deltaX = endX - this._swipeStartX;
+              let deltaY = endY - this._swipeStartY;
+              this.style.transition = "background 0.2s, transform 0.2s";
+              this.style.background = "";
+              this.style.transform = "";
+              if (Math.abs(deltaX) > 80 && Math.abs(deltaY) < 40) {
+                let idx = items.indexOf(it);
+                if (deltaX < -80) {
+                  // Swipe left: show category selection popup
+                  showCategorySelectForItem(idx);
+                } else if (deltaX > 80) {
+                  // Swipe right: show vendor selection popup (NO delete)
+                  showVendorSelectForItem(idx);
+                }
+              }
+            });
+            // --- End swipe logic ---
+            let index = items.indexOf(it);
+            itemDiv.dataset.idx = index;
+            if (it.pickedUp) { itemDiv.classList.add("picked"); }
+            let leftDiv = document.createElement("div");
+            leftDiv.className = "left-section";
+            let pickupCheckbox = document.createElement("input");
+            pickupCheckbox.type = "checkbox";
+            pickupCheckbox.checked = it.pickedUp;
+            pickupCheckbox.onclick = function(e) {
+              e.stopPropagation();
+              togglePickup(index);
+            };
+            leftDiv.appendChild(pickupCheckbox);
+            // Show left-side mark if item was sent to vendor
+            if (it.sentTo) {
+              let sentMark = document.createElement("span");
+              sentMark.innerText = "📤";
+              sentMark.title = "Sent to vendor";
+              sentMark.style.marginRight = "4px";
+              leftDiv.appendChild(sentMark);
+            }
+            let textSpan = document.createElement("span");
+            let displayText = it.name;
+            // Highlight search term in item name
+            if (query && query.length > 0) {
+              // Escape regex special chars in query
+              let safeQuery = query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              let regex = new RegExp(safeQuery, 'gi');
+              displayText = displayText.replace(regex, match => `<span style='background:yellow'>${match}</span>`);
+              textSpan.innerHTML = displayText;
+            } else {
+              textSpan.innerText = displayText;
+            }
+            if (it.quantity && it.quantity > 1) {
+              let qtySpan = document.createElement('span');
+              qtySpan.style.fontWeight = 'normal';
+              qtySpan.style.marginLeft = '4px';
+              qtySpan.innerText = `(${it.quantity} times)`;
+              textSpan.appendChild(qtySpan);
+            }
+            if (it.sentTo) {
+              let sentSpan = document.createElement('span');
+              sentSpan.style.fontWeight = 'normal';
+              sentSpan.style.marginLeft = '4px';
+              sentSpan.innerText = `- Sent to ${it.sentTo}`;
+              textSpan.appendChild(sentSpan);
+            }
+            leftDiv.appendChild(textSpan);
+            itemDiv.appendChild(leftDiv);
+            let rightDiv = document.createElement("div");
+            rightDiv.className = "right-section";
+            if (!extraControlsEnabled) {
+              // Show plus/minus as before
+              let minusBtn = document.createElement("button");
+              minusBtn.className = "minus-btn";
+              minusBtn.innerText = "–";
+              minusBtn.onclick = function(e) {
+                e.stopPropagation();
+                if (it.quantity > 1) {
+                  it.quantity--;
+                  saveData();
+                  renderList();
+                } else {
+                  if (confirm(`Do you want to delete this item: \"${it.name}\"?`)) {
+                    deleteItem(index);
+                  }
+                }
+              };
+              rightDiv.appendChild(minusBtn);
+              let plusBtn = document.createElement("button");
+              plusBtn.className = "plus-btn";
+              plusBtn.innerText = "+";
+              plusBtn.onclick = function(e) {
+                e.stopPropagation();
+                it.quantity = (it.quantity || 1) + 1;
+                saveData();
+                renderList();
+              };
+              rightDiv.appendChild(plusBtn);
+            } else {
+              // Show: 1. Right-side mark, 2. Send to vendor, 3. Edit
+              let multiMarkBtn = document.createElement("button");
+              multiMarkBtn.className = "button";
+              multiMarkBtn.style.padding = "4px 8px";
+              multiMarkBtn.innerText = it.multiActionSelected ? "✓" : "○";
+              multiMarkBtn.title = "Select for bulk action";
+              multiMarkBtn.onclick = function(e) {
+                e.stopPropagation();
+                it.multiActionSelected = !it.multiActionSelected;
+                saveData();
+                renderList();
+              };
+              rightDiv.appendChild(multiMarkBtn);
+              let sendBtn = document.createElement("button");
+              sendBtn.className = "button";
+              sendBtn.style.padding = "4px 8px";
+              sendBtn.innerText = "Send";
+              sendBtn.onclick = function(e) {
+                e.stopPropagation();
+                let selected = items.filter(x => x.multiActionSelected);
+                if (selected.length > 0) {
+                  showVendorSelectForBulk(selected);
+                } else {
+                  showVendorSelectForItem(index);
+                }
+              };
+              rightDiv.appendChild(sendBtn);
+              let editBtn = document.createElement("button");
+              editBtn.className = "button";
+              editBtn.style.padding = "4px 8px";
+              editBtn.innerText = "Edit";
+              editBtn.onclick = function(e) {
+                e.stopPropagation();
+                let selected = items.filter(x => x.multiActionSelected);
+                if (selected.length > 0) {
+                  showCategorySelectForBulk(selected);
+                } else {
+                  openEditItemPopup(index);
+                }
+              };
+              rightDiv.appendChild(editBtn);
+            }
+            itemDiv.appendChild(rightDiv);
+            itemContainer.appendChild(itemDiv);
+          });
+          catDiv.appendChild(itemContainer);
+          listContainer.appendChild(catDiv);
+        });
+      }
+
+      function getBulkSelectedItems() {
+        return items.filter(item => item.bulkEditSelected === true);
+      }
+
+      function openEditItemPopup(idx) {
+        currentEditingIndex = idx;
+        let bulkCount = items.filter(item => item.bulkEditSelected).length;
+        let nameInput = document.getElementById("editItemNameInput");
+        let selectElem = document.getElementById("editCategorySelect");
+        selectElem.innerHTML = "";
+        categories.forEach(cat => {
+          let opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          selectElem.appendChild(opt);
+        });
+        if (bulkCount > 1) { nameInput.style.display = "none"; }
+        else { nameInput.style.display = "block"; nameInput.value = items[idx].name; }
+        selectElem.value = items[idx].category;
+        showPopup("editItemPopup");
+        setTimeout(() => { nameInput.focus(); }, 100);
+      }
+
+      function submitEditItem() {
+        let bulkCount = items.filter(item => item.bulkEditSelected).length;
+        let newCategory = document.getElementById("editCategorySelect").value;
+        if (newCategory === "") { alert("Category cannot be empty."); return; }
+        if (bulkCount > 1) {
+          let bulkItems = items.filter(item => item.bulkEditSelected);
+          bulkItems.forEach(item => {
+            pushUndoAction({
+              type: "editItem",
+              description: `Bulk edit category for \"${item.name}\"`,
+              index: items.indexOf(item),
+              oldName: item.name,
+              oldCategory: item.category
+            });
+            // Update category memory
+            let baseName = getBaseName(item.name);
+            let memIdx = allItemsMemory.findIndex(mem => getBaseName(mem.name) === baseName);
+            if (memIdx !== -1) {
+              allItemsMemory[memIdx].category = newCategory;
+            } else {
+              allItemsMemory.push({ name: item.name, category: newCategory });
+            }
+            item.category = newCategory;
+          });
+        } else {
+          let newName = document.getElementById("editItemNameInput").value.trim();
+          if (newName === "") { alert("Item name cannot be empty."); return; }
+          pushUndoAction({
+            type: "editItem",
+            description: `Edit item \"${items[currentEditingIndex].name}\"`,
+            index: currentEditingIndex,
+            oldName: items[currentEditingIndex].name,
+            oldCategory: items[currentEditingIndex].category
+          });
+          // Update category memory
+          let baseName = getBaseName(newName);
+          let memIdx = allItemsMemory.findIndex(mem => getBaseName(mem.name) === baseName);
+          if (memIdx !== -1) {
+            allItemsMemory[memIdx].category = newCategory;
+          } else {
+            allItemsMemory.push({ name: newName, category: newCategory });
+          }
+          items[currentEditingIndex].name = newName;
+          items[currentEditingIndex].category = newCategory;
+        }
+        saveData();
+        unmarkAll();
+        renderList();
+        hidePopup("editItemPopup");
+      }
+
+      function toggleBulkEditForAll() {
+        let filteredItems = [];
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].date === selectedDate && items[i].slot === selectedSlot) {
+            filteredItems.push({ index: i, item: items[i] });
+          }
+        }
+        if (filteredItems.length === 0) { alert("No items to mark/unmark."); return; }
+        let allSelected = filteredItems.every(entry => entry.item.bulkEditSelected);
+        let newValue = !allSelected;
+        let indices = [];
+        let previousStates = [];
+        filteredItems.forEach(entry => {
+          indices.push(entry.index);
+          previousStates.push(entry.item.bulkEditSelected);
+          entry.item.bulkEditSelected = newValue;
+        });
+        pushUndoAction({
+          type: "toggleBulk",
+          description: `Bulk mark toggle to ${newValue ? "marked" : "unmarked"}`,
+          itemIndices: indices,
+          previousState: previousStates
+        });
+        saveData();
+        renderList();
+        document.getElementById("markToggleBtn").innerText = newValue ? "Unmark All" : "Mark All";
+      }
+
+      function renderVendorListPopupForDirectSend() {
+        const vendorList = document.getElementById("vendorListContentDirect");
+        vendorList.innerHTML = "";
+        vendors.forEach(vendor => {
+          let box = document.createElement("div");
+          box.className = "vendor-box";
+          let symbolSpan = document.createElement("span");
+          symbolSpan.className = "vendor-symbol";
+          symbolSpan.innerText = vendor.symbol ? vendor.symbol : "🏷️";
+          box.appendChild(symbolSpan);
+          let infoSpan = document.createElement("span");
+          infoSpan.className = "vendor-info";
+          infoSpan.innerText = vendor.name + " (" + vendor.whatsapp + ")";
+          box.appendChild(infoSpan);
+          box.onclick = function() {
+            selectedVendor = vendor;
+            hidePopup("vendorListPopupDirect");
+            sendPendingItems();
+          };
+          vendorList.appendChild(box);
+        });
+      }
+
+      function showVendorListPopup() {
+        if (vendors.length === 0) { alert("No vendors available. Please add a vendor."); return; }
+        renderVendorListPopupForDirectSend();
+        showPopup("vendorListPopupDirect");
+      }
+
+      function sendPendingItems() {
+        pendingSendItems = getBulkSelectedItems();
+        if (pendingSendItems.length === 0) return;
+        let vendorKey = selectedVendor.whatsapp;
+        let today = selectedDate;
+        let prefix = "";
+        let lastSent = localStorage.getItem("lastSent_" + vendorKey);
+        if (lastSent !== today) {
+          prefix = "Hello " + selectedVendor.name + ",\nNiche list diya hai sabse best maal bharna aur ekbar honeke baad muze WhatsApp kar dena\n";
+          localStorage.setItem("lastSent_" + vendorKey, today);
+        }
+        let messageText = pendingSendItems.map(item => "- " + item.name).join("\n");
+        let finalText = prefix + messageText;
+        if (prefix !== "") { finalText += "\nthank you"; }
+        let url = "https://api.whatsapp.com/send?phone=" + selectedVendor.whatsapp + "&text=" + encodeURIComponent(finalText);
+        window.open(url, "_blank");
+        pendingSendItems.forEach(item => { item.sentTo = selectedVendor.name; item.bulkEditSelected = false; });
+        // --- Vendor send batch tracking ---
+        let sendHistory = getVendorSendHistory(vendorKey, today);
+        let batch = pendingSendItems.map(item => item.name);
+        sendHistory.push(batch);
+        setVendorSendHistory(vendorKey, today, sendHistory);
+        localStorage.setItem("lastVendorKey", vendorKey);
+        saveData();
+        unmarkAll();
+        renderList();
+      }
+
+      function deleteItem(idx) {
+        if (confirm("Delete this item?")) {
+          let deletedItem = items[idx];
+          pushUndoAction({
+            type: "deleteItem",
+            description: `Delete item "${deletedItem.name}"`,
+            index: idx,
+            item: deletedItem
+          });
+          deletedMarkedItems.push({ name: deletedItem.name, type: "deleted", timestamp: Date.now() });
+          if (deletedMarkedItems.length > 10) { deletedMarkedItems = deletedMarkedItems.slice(-10); }
+          items.splice(idx, 1);
+          saveData();
+          renderList();
+        }
+      }
+
+      function showDeletedMarkedPopup() {
+        const popup = document.getElementById("deletedMarkedPopup");
+        const content = document.getElementById("deletedMarkedContent");
+        content.innerHTML = "";
+        let pickupEvents = items.filter(it => it.pickedUp)
+          .map(it => ({ name: it.name, type: "pickedUp", timestamp: it.pickedUpTimestamp || Date.now() }));
+        let combined = deletedMarkedItems.concat(pickupEvents);
+        let unique = {};
+        combined.forEach(ev => {
+          if (ev.type === "pickedUp") {
+            if (!unique[ev.name] || unique[ev.name].timestamp < ev.timestamp) {
+              unique[ev.name] = ev;
+            }
+          } else {
+            let key = ev.name + "_deleted_" + ev.timestamp;
+            unique[key] = ev;
+          }
+        });
+        let uniqueEvents = Object.values(unique).sort((a, b) => b.timestamp - a.timestamp);
+        uniqueEvents.slice(0, 10).forEach(ev => {
+          let div = document.createElement("div");
+          if (ev.type === "deleted") {
+            div.innerHTML = `Deleted: ${ev.name} `;
+            div.style.color = "#e74c3c";
+            let restoreBtn = document.createElement("button");
+            restoreBtn.className = "button";
+            restoreBtn.style.padding = "4px 8px";
+            restoreBtn.style.fontSize = "12px";
+            restoreBtn.innerText = "Restore";
+            restoreBtn.onclick = function() { restoreItem(ev.name); };
+            div.appendChild(restoreBtn);
+          } else { div.innerHTML = `Pickup: ${ev.name}`; }
+          content.appendChild(div);
+        });
+        showPopup("deletedMarkedPopup");
+      }
+
+      function restoreItem(name) {
+        deletedMarkedItems = deletedMarkedItems.filter(ev => !(ev.type === "deleted" && ev.name === name));
+        if (!items.some(it => it.name === name)) {
+          items.push({ name, category: "Other", pickedUp: false, date: selectedDate, slot: selectedSlot });
+        }
+        saveData();
+        renderList();
+        showDeletedMarkedPopup();
+      }
+
+      function renderCategoryList() {
+        const listEl = document.getElementById("categoryList");
+        listEl.innerHTML = "";
+        categories.forEach((cat, index) => {
+          let itemDiv = document.createElement("div");
+          itemDiv.className = "category-list-item";
+          itemDiv.dataset.index = index;
+          itemDiv.setAttribute("draggable", "true");
+          itemDiv.addEventListener("dragstart", onCategoryDragStart);
+          itemDiv.addEventListener("dragover", e => { e.preventDefault(); });
+          itemDiv.addEventListener("drop", function(e) {
+            e.preventDefault();
+            let targetIndex = parseInt(e.currentTarget.dataset.index);
+            if (draggedCategoryIndex !== null && draggedCategoryIndex !== targetIndex) {
+              let temp = categories[draggedCategoryIndex];
+              categories[draggedCategoryIndex] = categories[targetIndex];
+              categories[targetIndex] = temp;
+              saveData();
+              renderCategoryList();
+              renderList();
+            }
+          });
+          let span = document.createElement("span");
+          span.innerText = cat;
+          itemDiv.appendChild(span);
+          let editBtn = document.createElement("span");
+          editBtn.className = "icon-btn";
+          editBtn.innerText = "✏️";
+          editBtn.onclick = function() {
+            let newName = prompt("Edit category name:", cat);
+            if (newName && newName.trim() !== "" && !categories.includes(newName)) {
+              categories[index] = newName.trim();
+              items.forEach(item => { if (item.category === cat) { item.category = newName.trim(); } });
+              saveData();
+              renderList();
+              renderCategoryList();
+            }
+          };
+          itemDiv.appendChild(editBtn);
+          let deleteBtn = document.createElement("span");
+          deleteBtn.className = "icon-btn delete-btn";
+          deleteBtn.innerText = "🗑️";
+          deleteBtn.onclick = function() {
+            if (cat === "Other") { alert("Cannot delete the default category."); return; }
+            if (confirm("Are you sure you want to delete the category '" + cat + "'?")) {
+              categories.splice(index, 1);
+              items.forEach(item => { if (item.category === cat) { item.category = "Other"; } });
+              saveData();
+              renderList();
+              renderCategoryList();
+            }
+          };
+          itemDiv.appendChild(deleteBtn);
+          listEl.appendChild(itemDiv);
+        });
+      }
+
+      let draggedCategoryIndex = null;
+      function onCategoryDragStart(e) {
+        e.dataTransfer.setData("text/plain", "");
+        draggedCategoryIndex = parseInt(e.currentTarget.dataset.index);
+      }
+
+      let draggedItemIndex = null;
+      let draggedFromCategory = null;
+      function handleItemDragStart(e) {
+        draggedItemIndex = parseInt(e.currentTarget.dataset.idx);
+        draggedFromCategory = items[draggedItemIndex].category;
+        e.dataTransfer.effectAllowed = "move";
+      }
+      function handleItemDragOver(e) { e.preventDefault(); }
+      function handleItemDrop(e) {
+        e.preventDefault();
+        let targetContainer = e.currentTarget;
+        let categoryHeader = targetContainer.parentElement.querySelector(".category-header");
+        let targetCategory = categoryHeader.innerText.split(" (")[0];
+        if (targetCategory === draggedFromCategory) {
+          let dropTargetElement = e.target.closest(".item");
+          if (dropTargetElement) {
+            let dropGlobalIndex = parseInt(dropTargetElement.dataset.idx);
+            let catIndices = [];
+            for (let i = 0; i < items.length; i++) {
+              if (items[i].category === targetCategory) { catIndices.push(i); }
+            }
+            let draggedPos = catIndices.indexOf(draggedItemIndex);
+            let dropPos = catIndices.indexOf(dropGlobalIndex);
+            catIndices.splice(draggedPos, 1);
+            catIndices.splice(dropPos, 0, draggedItemIndex);
+            manualOrdering[targetCategory] = true;
+            let newItems = [];
+            let catPointer = 0;
+            for (let i = 0; i < items.length; i++) {
+              if (items[i].category === targetCategory) { newItems.push(items[catIndices[catPointer++]]); }
+              else { newItems.push(items[i]); }
+            }
+            items = newItems;
+            saveData();
+            renderList();
+          }
+        } else {
+          items[draggedItemIndex].category = targetCategory;
+          saveData();
+          renderList();
+        }
+      }
+
+      function handleTouchStart(e) {
+        this.startX = e.touches[0].clientX;
+        this.style.transition = "";
+      }
+      function handleTouchMove(e) {
+        let delta = e.touches[0].clientX - this.startX;
+        // No delete overlay or background for right swipe
+      }
+      function handleTouchEnd(e) {
+        let delta = e.changedTouches[0].clientX - this.startX;
+        this.style.transition = "transform 0.3s ease-out, background 0.3s ease-out";
+        this.style.transform = "translateX(0)";
+        this.style.background = "";
+        // No delete on right swipe
+      }
+
+      function showPopup(id) {
+        document.getElementById(id).style.display = "block";
+        document.body.style.overflow = "hidden";
+        if (id === "categoryPopup") { renderCategoryList(); }
+        if (id === "vendorPopup") { updateVendorList(); }
+      }
+      function hidePopup(id) {
+        document.getElementById(id).style.display = "none";
+        document.body.style.overflow = "";
+      }
+
+      function updateVendorList() {
+        let container = document.getElementById("vendorList");
+        container.innerHTML = "";
+        vendors.forEach((vendor, idx) => {
+          let div = document.createElement("div");
+          div.className = "vendor-item";
+          div.style.display = "flex";
+          div.style.alignItems = "center";
+          div.style.justifyContent = "space-between";
+          div.style.padding = "6px 0";
+          let info = document.createElement("span");
+          info.innerText = (vendor.symbol ? vendor.symbol + " " : "") + vendor.name + " (" + vendor.whatsapp + ")";
+          let actions = document.createElement("div");
+          actions.className = "vendor-actions";
+          actions.style.display = "flex";
+          actions.style.gap = "8px";
+          let editBtn = document.createElement("button");
+          editBtn.className = "icon-btn button";
+          editBtn.style.background = "#f0f0f0";
+          editBtn.style.color = "#333";
+          editBtn.style.fontSize = "1.2em";
+          editBtn.style.padding = "4px 8px";
+          editBtn.innerText = "✏️";
+          editBtn.title = "Edit Vendor";
+          editBtn.onclick = function() {
+            let newName = prompt("Edit vendor name:", vendor.name);
+            let newWH = prompt("Edit vendor WhatsApp number:", vendor.whatsapp);
+            let newSym = prompt("Edit vendor symbol:", vendor.symbol ? vendor.symbol : "🏷️");
+            if(newName && newWH) {
+              vendor.name = newName.trim();
+              vendor.whatsapp = newWH.trim();
+              vendor.symbol = newSym.trim();
+              saveData();
+              updateVendorList();
+            }
+          };
+          let deleteBtn = document.createElement("button");
+          deleteBtn.className = "icon-btn button delete-btn";
+          deleteBtn.style.background = "#f0f0f0";
+          deleteBtn.style.color = "#e74c3c";
+          deleteBtn.style.fontSize = "1.2em";
+          deleteBtn.style.padding = "4px 8px";
+          deleteBtn.innerText = "🗑️";
+          deleteBtn.title = "Delete Vendor";
+          deleteBtn.onclick = function() {
+            if(confirm("Delete vendor " + vendor.name + "?")) {
+              vendors.splice(idx, 1);
+              saveData();
+              updateVendorList();
+            }
+          };
+          actions.appendChild(editBtn);
+          actions.appendChild(deleteBtn);
+          div.appendChild(info);
+          div.appendChild(actions);
+          container.appendChild(div);
+        });
+      }
+
+      function updateCategoryDropdown(dropdownId) {
+        const dd = document.getElementById(dropdownId);
+        dd.innerHTML = "";
+        categories.forEach(cat => {
+          let opt = document.createElement("option");
+          opt.value = cat;
+          opt.textContent = cat;
+          dd.appendChild(opt);
+        });
+      }
+
+      function submitNewItem() {
+        const name = document.getElementById("itemNameInput").value.trim();
+        if (name === "") { alert("Enter an item name."); return; }
+        // Only merge with items of same name that have NOT been sent to vendor and are NOT marked
+        let existingIdx = items.findIndex(item =>
+          item.name.trim().toLowerCase() === name.toLowerCase().trim() &&
+          (!item.sentTo || item.sentTo === "") && (!item.pickedUp)
+        );
+        if (existingIdx !== -1) {
+          items[existingIdx].quantity = (items[existingIdx].quantity || 1) + 1;
+          saveData();
+          renderList();
+          hidePopup("addItemPopup");
+          return;
+        }
+        // Category memory logic (can still use base name for category assignment)
+        let baseName = getBaseName(name);
+        let memItem = allItemsMemory.find(item => getBaseName(item.name) === baseName);
+        let category = memItem ? memItem.category : document.getElementById("categorySelect").value || "Other";
+        let newItem = { name, category, pickedUp: false, bulkEditSelected: false, date: selectedDate, slot: selectedSlot, quantity: 1 };
+        items.push(newItem);
+        // Update memory
+        let memIdx = allItemsMemory.findIndex(item => getBaseName(item.name) === baseName);
+        if (memIdx !== -1) {
+          allItemsMemory[memIdx].category = category;
+        } else {
+          allItemsMemory.push({ name, category });
+        }
+        saveData();
+        unmarkAll();
+        renderList();
+        hidePopup("addItemPopup");
+      }
+
+      function submitBulkItems() {
+        let text = document.getElementById("bulkItemsInput").value.trim();
+        if (text === "") { alert("Please paste some items."); return; }
+        let lines = text.split("\n");
+        lines.forEach(line => {
+          let name = line.trim();
+          if (name === "") return;
+          // Only merge with items of same name that have NOT been sent to vendor and are NOT marked
+          let existingIdx = items.findIndex(item =>
+            item.name.trim().toLowerCase() === name.toLowerCase().trim() &&
+            (!item.sentTo || item.sentTo === "") && (!item.pickedUp)
+          );
+          if (existingIdx !== -1) {
+            items[existingIdx].quantity = (items[existingIdx].quantity || 1) + 1;
+            return;
+          }
+          // Category memory logic (can still use base name for category assignment)
+          let baseName = getBaseName(name);
+          let memItem = allItemsMemory.find(item => getBaseName(item.name) === baseName);
+          let category = memItem ? memItem.category : "Other";
+          let newItem = { name, category, pickedUp: false, bulkEditSelected: false, date: selectedDate, slot: selectedSlot, quantity: 1 };
+          items.push(newItem);
+          // Update memory
+          let memIdx = allItemsMemory.findIndex(item => getBaseName(item.name) === baseName);
+          if (memIdx !== -1) {
+            allItemsMemory[memIdx].category = category;
+          } else {
+            allItemsMemory.push({ name, category });
+          }
+        });
+        saveData();
+        unmarkAll();
+        renderList();
+        hidePopup("bulkItemPopup");
+      }
+
+      function submitNewCategory() {
+        const newCategory = document.getElementById("newCategoryInput").value.trim();
+        if (newCategory === "") { alert("Please enter a valid category name."); return; }
+        if (categories.includes(newCategory)) { alert("Category already exists."); return; }
+        categories.push(newCategory);
+        saveData();
+        hidePopup("categoryPopup");
+        renderCategoryList();
+        renderList();
+        alert("New category added successfully.");
+      }
+
+      function submitNewVendor() {
+        const vendorName = document.getElementById("vendorNameInput").value.trim();
+        const vendorWhatsApp = document.getElementById("vendorWhatsAppInput").value.trim();
+        const vendorSymbol = document.getElementById("vendorSymbolInput").value.trim();
+        if (vendorName === "" || vendorWhatsApp === "") { alert("Please enter valid vendor details."); return; }
+        vendors.push({ name: vendorName, whatsapp: vendorWhatsApp, symbol: vendorSymbol });
+        saveData();
+        updateVendorList();
+        alert("New vendor added successfully.");
+      }
+
+      function showAddItemPopup() {
+        document.getElementById("itemNameInput").value = "";
+        updateCategoryDropdown("categorySelect");
+        showPopup("addItemPopup");
+        setTimeout(() => { document.getElementById("itemNameInput").focus(); }, 100);
+      }
+      function showBulkItemPopup() {
+        document.getElementById("bulkItemsInput").value = "";
+        showPopup("bulkItemPopup");
+        setTimeout(() => { document.getElementById("bulkItemsInput").focus(); }, 100);
+      }
+      function showCategoryPopup() {
+        document.getElementById("newCategoryInput").value = "";
+        showPopup("categoryPopup");
+        setTimeout(() => { document.getElementById("newCategoryInput").focus(); }, 100);
+      }
+      function showVendorPopup() {
+        document.getElementById("vendorNameInput").value = "";
+        document.getElementById("vendorWhatsAppInput").value = "";
+        document.getElementById("vendorSymbolInput").value = "";
+        showPopup("vendorPopup");
+        setTimeout(() => { document.getElementById("vendorNameInput").focus(); }, 100);
+      }
+
+      // --- Category select popup for swipe left ---
+      function showCategorySelectForItem(idx) {
+        const popup = document.getElementById("categorySelectPopup");
+        const list = document.getElementById("categorySelectList");
+        list.innerHTML = "";
+        categories.forEach(cat => {
+          let btn = document.createElement("button");
+          btn.className = "button";
+          btn.style.margin = "5px";
+          btn.innerText = cat;
+          btn.onclick = function() {
+            items[idx].category = cat;
+            saveData();
+            renderList();
+            hidePopup("categorySelectPopup");
+          };
+          list.appendChild(btn);
+        });
+        showPopup("categorySelectPopup");
+      }
+      // --- Bulk category select for right-side mark ---
+      function showCategorySelectForBulk(selectedItems) {
+        const popup = document.getElementById("categorySelectPopup");
+        const list = document.getElementById("categorySelectList");
+        list.innerHTML = "";
+        categories.forEach(cat => {
+          let btn = document.createElement("button");
+          btn.className = "button";
+          btn.style.margin = "5px";
+          btn.innerText = cat;
+          btn.onclick = function() {
+            selectedItems.forEach(item => { item.category = cat; item.multiActionSelected = false; });
+            saveData();
+            renderList();
+            hidePopup("categorySelectPopup");
+          };
+          list.appendChild(btn);
+        });
+        showPopup("categorySelectPopup");
+      }
+      // --- Vendor select popup for swipe right or send button ---
+      function showVendorSelectForItem(idx) {
+        const popup = document.getElementById("vendorSelectPopup");
+        const list = document.getElementById("vendorSelectList");
+        list.innerHTML = "";
+        vendors.forEach(vendor => {
+          let btn = document.createElement("button");
+          btn.className = "button";
+          btn.style.margin = "5px";
+          btn.innerText = (vendor.symbol ? vendor.symbol + " " : "") + vendor.name;
+          btn.onclick = function() {
+            // Send this item to vendor
+            let item = items[idx];
+            let vendorKey = vendor.whatsapp;
+            let today = selectedDate;
+            let prefix = "";
+            let lastSent = localStorage.getItem("lastSent_" + vendorKey);
+            if (lastSent !== today) {
+              prefix = "Hello " + vendor.name + ",\nNiche list diya hai sabse best maal bharna aur ekbar honeke baad muze WhatsApp kar dena\n";
+              localStorage.setItem("lastSent_" + vendorKey, today);
+            }
+            let messageText = "- " + item.name;
+            if (item.quantity && item.quantity > 1) {
+              messageText = "- " + item.name + " (" + item.quantity + " times)";
+            }
+            let finalText = prefix + messageText;
+            if (prefix !== "") { finalText += "\nthank you"; }
+            let url = "https://api.whatsapp.com/send?phone=" + vendor.whatsapp + "&text=" + encodeURIComponent(finalText);
+            window.open(url, "_blank");
+            item.sentTo = vendor.name;
+            // Update vendor send count for today
+            let countKey = "vendorSendCount_" + today;
+            let count = parseInt(localStorage.getItem(countKey) || "0");
+            localStorage.setItem(countKey, (count + 1).toString());
+            localStorage.setItem("vendorSendLastDate", today);
+            saveData();
+            renderList();
+            hidePopup("vendorSelectPopup");
+          };
+          list.appendChild(btn);
+        });
+        showPopup("vendorSelectPopup");
+      }
+      // --- Bulk vendor select for right-side mark ---
+      function showVendorSelectForBulk(selectedItems) {
+        const popup = document.getElementById("vendorSelectPopup");
+        const list = document.getElementById("vendorSelectList");
+        list.innerHTML = "";
+        vendors.forEach(vendor => {
+          let btn = document.createElement("button");
+          btn.className = "button";
+          btn.style.margin = "5px";
+          btn.innerText = (vendor.symbol ? vendor.symbol + " " : "") + vendor.name;
+          btn.onclick = function() {
+            let vendorKey = vendor.whatsapp;
+            let today = selectedDate;
+            let prefix = "";
+            let lastSent = localStorage.getItem("lastSent_" + vendorKey);
+            if (lastSent !== today) {
+              prefix = "Hello " + vendor.name + ",\nNiche list diya hai sabse best maal bharna aur ekbar honeke baad muze WhatsApp kar dena\n";
+              localStorage.setItem("lastSent_" + vendorKey, today);
+            }
+            // Group items by name and sum quantities for vendor message
+            let grouped = {};
+            selectedItems.forEach(item => {
+              let key = item.name.trim().toLowerCase();
+              if (!grouped[key]) grouped[key] = { name: item.name, quantity: 0 };
+              grouped[key].quantity += (item.quantity || 1);
+            });
+            let messageText = Object.values(grouped).map(obj => {
+              return obj.quantity > 1 ? ("- " + obj.name + " (" + obj.quantity + " times)") : ("- " + obj.name);
+            }).join("\n");
+            let finalText = prefix + messageText;
+            if (prefix !== "") { finalText += "\nthank you"; }
+            let url = "https://api.whatsapp.com/send?phone=" + vendor.whatsapp + "&text=" + encodeURIComponent(finalText);
+            window.open(url, "_blank");
+            selectedItems.forEach(item => { item.sentTo = vendor.name; item.multiActionSelected = false; });
+            // Update vendor send count for today
+            let countKey = "vendorSendCount_" + today;
+            let count = parseInt(localStorage.getItem(countKey) || "0");
+            localStorage.setItem(countKey, (count + 1).toString());
+            localStorage.setItem("vendorSendLastDate", today);
+            saveData();
+            renderList();
+            hidePopup("vendorSelectPopup");
+          };
+          list.appendChild(btn);
+        });
+        showPopup("vendorSelectPopup");
+      }
+
+      // Show/hide clear (×) button and clear search logic
+      function updateClearSearchBtn() {
+        const searchBar = document.getElementById("searchBar");
+        const clearBtn = document.getElementById("clearSearchBtn");
+        if (!searchBar || !clearBtn) return;
+        if (searchBar.value.length > 0) {
+          clearBtn.style.display = "block";
+        } else {
+          clearBtn.style.display = "none";
+        }
+        clearBtn.onclick = function() {
+          searchBar.value = "";
+          renderList();
+        };
+      }
+      // Patch renderList to call updateClearSearchBtn
+      const origRenderList = renderList;
+      renderList = function() {
+        origRenderList.apply(this, arguments);
+        updateClearSearchBtn();
+      };
+      function getVendorSendHistoryKey(vendorKey, date) {
+        return "vendorSendHistory_" + vendorKey + "_" + date;
+      }
+      function getVendorSendHistory(vendorKey, date) {
+        return JSON.parse(localStorage.getItem(getVendorSendHistoryKey(vendorKey, date)) || "[]");
+      }
+      function setVendorSendHistory(vendorKey, date, history) {
+        localStorage.setItem(getVendorSendHistoryKey(vendorKey, date), JSON.stringify(history));
+      }
+      function resetVendorSendHistoryIfNeeded() {
+        let today = new Date().toISOString().split("T")[0];
+        let lastDate = localStorage.getItem("vendorSendLastDate");
+        if (lastDate !== today) {
+          // Remove all vendorSendHistory_* for previous days
+          Object.keys(localStorage).forEach(key => {
+            if (key.startsWith("vendorSendHistory_")) {
+              localStorage.removeItem(key);
+            }
+          });
+          localStorage.setItem("vendorSendLastDate", today);
+        }
+      }
+      resetVendorSendHistoryIfNeeded();
+      // On page load, set up clear button
+      document.addEventListener('DOMContentLoaded', function() {
+        updateClearSearchBtn();
+        resetVendorSendHistoryIfNeeded();
+      });
+
+      // Initial render of the list.
+      renderList();
+    </script>
+  </body>
+</html>
